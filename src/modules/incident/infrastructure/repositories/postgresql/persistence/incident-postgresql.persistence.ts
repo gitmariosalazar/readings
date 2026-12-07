@@ -526,7 +526,7 @@ export class IncidentPersistencePostgreSQL implements InterfaceIncidentRepositor
     }
 
     if (filters.externalUserId) {
-      query += /* sql */ ` AND im.cliente_usuario_reporta_id = $${paramIndex}`;
+      query += /* sql */ ` AND a.client_user_id_incident = $${paramIndex}`;
       values.push(filters.externalUserId);
       paramIndex++;
     }
@@ -545,6 +545,9 @@ export class IncidentPersistencePostgreSQL implements InterfaceIncidentRepositor
     }
 
     if (filters.externalUserId && filters.connectionId) {
+      query += /* sql */ ` AND (a.client_user_id_incident = $${paramIndex} OR a.connection_id = $${paramIndex + 1})`;
+      values.push(filters.externalUserId, filters.connectionId);
+      paramIndex += 2;
     }
     if (filters.reportDate) {
       query += /* sql */ ` AND a.report_date = $${paramIndex}`;
@@ -558,7 +561,7 @@ export class IncidentPersistencePostgreSQL implements InterfaceIncidentRepositor
       paramIndex += 2;
     }
     if (filters.externalUserId && filters.connectionId) {
-      query += /* sql */ ` AND (im.cliente_usuario_reporta_id = $${paramIndex} OR a.connection_id = $${paramIndex + 1})`;
+      query += /* sql */ ` AND (a.client_user_id_incident = $${paramIndex} OR a.connection_id = $${paramIndex + 1})`;
       values.push(filters.externalUserId, filters.connectionId);
       paramIndex += 2;
     }

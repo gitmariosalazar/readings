@@ -339,6 +339,9 @@ export class ReadingSQLAdapter {
     const response: ReadingHistoryModel = new ReadingHistoryModel(
       readingResultSQL.reading_id,
       readingResultSQL.connection_id,
+      readingResultSQL.card_id,
+      readingResultSQL.client_name,
+      readingResultSQL.meter_number,
       readingResultSQL.reading_year,
       readingResultSQL.reading_month,
       readingResultSQL.reading_date,
@@ -403,6 +406,9 @@ export class ReadingSQLAdapter {
     return new ReadingHistoryModel(
       readingHistoryResultSQL.reading_id,
       readingHistoryResultSQL.connection_id,
+      readingHistoryResultSQL.card_id,
+      readingHistoryResultSQL.client_name,
+      readingHistoryResultSQL.meter_number,
       readingHistoryResultSQL.reading_year,
       readingHistoryResultSQL.reading_month,
       readingHistoryResultSQL.reading_date,

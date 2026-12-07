@@ -1222,6 +1222,9 @@ export class ReadingPersistencePostgreSQL implements InterfaceReadingRepository 
         SELECT
             l.lectura_id                  AS reading_id,
             l.acometida_id                AS connection_id,
+            c.cliente_id AS "card_id",
+            COALESCE(ci.nombres || ' ' || ci.apellidos, e.razon_social) AS "client_name",
+            ac.numero_medidor               AS meter_number,
             substring(l.mes_lectura FROM 1 FOR 4)::integer   AS reading_year,
             CASE substring(l.mes_lectura FROM 6 FOR 2)::integer
                 WHEN 1  THEN 'ENERO'
@@ -1251,6 +1254,10 @@ export class ReadingPersistencePostgreSQL implements InterfaceReadingRepository 
                 ELSE NULL
             END as "location_reading"
         FROM lectura l
+        JOIN acometida ac ON ac.acometida_id = l.acometida_id
+        LEFT JOIN cliente c ON c.cliente_id = ac.cliente_id
+        LEFT JOIN ciudadano ci ON ci.ciudadano_id = c.cliente_id
+        LEFT JOIN empresa e ON e.ruc = c.cliente_id
         WHERE l.acometida_id = $1
           AND l.fecha_lectura IS NOT NULL
           AND COALESCE(l.novedad, '')     !~* 'CAMBIO|INICIAL|MEDIDOR'

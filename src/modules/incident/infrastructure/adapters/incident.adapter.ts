@@ -52,6 +52,9 @@ export class IncidentAdapter {
       reportOrigin: sql.report_origin,
       currentPriority: sql.current_priority,
       reportDate: sql.report_date,
+      clientIdIncident: sql.client_id_incident,
+      userReportId: sql.user_report_id,
+      clientUserIdIncident: sql.client_user_id_incident,
       latitude: sql.latitude,
       longitude: sql.longitude,
 

@@ -2,6 +2,9 @@ export class ReadingHistoryModel {
   constructor(
     public readingId: number,
     public connectionId: string,
+    public cardId: string,
+    public clientName: string,
+    public meterNumber: string,
     public readingYear: number,
     public readingMonth: string,
     public readingDate: Date,

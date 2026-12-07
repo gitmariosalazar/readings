@@ -191,6 +191,9 @@ export interface AdvancedReportReadingsSQLResult {
 export interface ReadingHistorySQLResult {
   reading_id: number;
   connection_id: string;
+  card_id: string;
+  client_name: string;
+  meter_number: string;
   reading_year: number;
   reading_month: string;
   reading_date: Date;

@@ -1,6 +1,9 @@
 export interface ReadingHistoryResponse {
   readingId: number;
   connectionId: string;
+  cardId: string;
+  clientName: string;
+  meterNumber: string;
   readingYear: number;
   readingMonth: string;
   readingDate: Date;

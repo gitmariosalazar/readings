@@ -124,6 +124,9 @@ export class ReadingMapper {
     const response: ReadingHistoryResponse = {
       readingId: readingHistory.readingId,
       connectionId: readingHistory.connectionId,
+      cardId: readingHistory.cardId,
+      clientName: readingHistory.clientName,
+      meterNumber: readingHistory.meterNumber,
       readingYear: readingHistory.readingYear,
       readingMonth: readingHistory.readingMonth,
       readingDate: readingHistory.readingDate,
