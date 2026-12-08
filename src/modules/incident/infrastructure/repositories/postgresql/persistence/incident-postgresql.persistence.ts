@@ -20,6 +20,7 @@ import { IncidentDashboardResponseDto } from '../../../../application/dtos/respo
 import { IncidentDashboardMapper } from '../../../../application/mappers/incident-dashboard.mapper';
 import { IncidentChangeDetail } from '../../../../application/dtos/request/resolve-incident.request';
 import { IMeterHistoryRecorder } from '../../../services/meter-history-recorder.interface';
+import { DEFAULT_PERMITTED_INCIDENT_CATEGORIES } from '../../../../domain/constants/incident-categories.constants';
 
 @Injectable()
 export class IncidentPersistencePostgreSQL implements InterfaceIncidentRepository {
@@ -440,9 +441,36 @@ export class IncidentPersistencePostgreSQL implements InterfaceIncidentRepositor
     return IncidentAdapter.fromSQLResultToResponse(result[0]);
   }
 
+  /**
+   * Normalizes `categoriesPermit` coming from HTTP/Kafka (supports both `number[]`
+   * and PostgreSQL array literals like `"{1,7,8,9}"`), falling back to the domain
+   * default permitted categories when empty or invalid.
+   */
+  private normalizePermittedCategories(
+    categoriesPermit?: number[] | string | null,
+  ): number[] {
+    let parsed: number[] = [];
+
+    if (Array.isArray(categoriesPermit)) {
+      parsed = categoriesPermit
+        .map((id) => Number(id))
+        .filter((id) => Number.isInteger(id) && id > 0);
+    } else if (typeof categoriesPermit === 'string') {
+      parsed = categoriesPermit
+        .replace(/^\{|\}$/g, '')
+        .split(',')
+        .map((part) => Number(part.trim()))
+        .filter((id) => Number.isInteger(id) && id > 0);
+    }
+
+    return parsed.length > 0
+      ? Array.from(new Set(parsed))
+      : [...DEFAULT_PERMITTED_INCIDENT_CATEGORIES];
+  }
+
   async findIncidents(
     filters: {
-      categoriesPermit: number[]; // Array of permitted category IDs [1, 2, 3, ...] or only [1]
+      categoriesPermit: number[]; // Array of permitted category IDs [1, 7, 8, 9, ...]
       connectionId?: string | null;
       status?: string | null;
       priority?: string | null;
@@ -460,9 +488,9 @@ export class IncidentPersistencePostgreSQL implements InterfaceIncidentRepositor
     limit?: number | null,
     offset?: number | null,
   ): Promise<{ items: IncidentDetailRowResponse[]; totalCount: number }> {
-    if (!filters.categoriesPermit || filters.categoriesPermit.length === 0) {
-      filters.categoriesPermit = [1, 7, 8];
-    }
+    const permittedCategories = this.normalizePermittedCategories(
+      filters.categoriesPermit,
+    );
 
     let query = /* sql */ `
       SELECT
@@ -473,7 +501,7 @@ export class IncidentPersistencePostgreSQL implements InterfaceIncidentRepositor
           COUNT(*) OVER() as full_count
       FROM public.view_incidentes_detalle a
       INNER JOIN public.incidente_medidor im
-          ON im.codigo_incidente = a.incident_code
+          ON im.incidente_id = a.incident_id
       LEFT JOIN acometida aco
           ON aco.acometida_id = a.connection_id
       LEFT JOIN work_orders.orden_trabajo c
@@ -491,13 +519,13 @@ export class IncidentPersistencePostgreSQL implements InterfaceIncidentRepositor
     const values: any[] = [];
     let paramIndex = 1;
 
-    query += /* sql */ ` AND a.category_id = ANY($${paramIndex})`;
-    values.push(filters.categoriesPermit);
+    query += /* sql */ ` AND a.category_id = ANY($${paramIndex}::int[])`;
+    values.push(permittedCategories);
     paramIndex++;
 
     if (filters.connectionId) {
       query += /* sql */ ` AND a.connection_id = $${paramIndex}`;
-      values.push(filters.connectionId);
+      values.push(filters.connectionId.trim());
       paramIndex++;
     }
 
@@ -544,13 +572,8 @@ export class IncidentPersistencePostgreSQL implements InterfaceIncidentRepositor
       }
     }
 
-    if (filters.externalUserId && filters.connectionId) {
-      query += /* sql */ ` AND (a.client_user_id_incident = $${paramIndex} OR a.connection_id = $${paramIndex + 1})`;
-      values.push(filters.externalUserId, filters.connectionId);
-      paramIndex += 2;
-    }
     if (filters.reportDate) {
-      query += /* sql */ ` AND a.report_date = $${paramIndex}`;
+      query += /* sql */ ` AND a.report_date::date = $${paramIndex}::date`;
       values.push(filters.reportDate);
       paramIndex++;
     }
@@ -558,11 +581,6 @@ export class IncidentPersistencePostgreSQL implements InterfaceIncidentRepositor
     if (filters.startDate && filters.endDate) {
       query += /* sql */ ` AND a.report_date BETWEEN $${paramIndex} AND $${paramIndex + 1}`;
       values.push(filters.startDate, filters.endDate);
-      paramIndex += 2;
-    }
-    if (filters.externalUserId && filters.connectionId) {
-      query += /* sql */ ` AND (a.client_user_id_incident = $${paramIndex} OR a.connection_id = $${paramIndex + 1})`;
-      values.push(filters.externalUserId, filters.connectionId);
       paramIndex += 2;
     }
 
@@ -578,12 +596,6 @@ export class IncidentPersistencePostgreSQL implements InterfaceIncidentRepositor
       paramIndex++;
     }
 
-    if (filters.reportDate) {
-      query += /* sql */ ` AND a.report_date::date = $${paramIndex}`;
-      values.push(filters.reportDate);
-      paramIndex++;
-    }
-
     if (filters.categoryCode) {
       query += /* sql */ ` AND a.category_code = $${paramIndex}`;
       values.push(filters.categoryCode);
@@ -592,11 +604,19 @@ export class IncidentPersistencePostgreSQL implements InterfaceIncidentRepositor
 
     query += /* sql */ ` ORDER BY a.report_date DESC`;
 
-    if (limit) {
-      query += /* sql */ ` LIMIT ${limit}`;
+    if (limit !== undefined && limit !== null && Number.isFinite(Number(limit))) {
+      query += /* sql */ ` LIMIT $${paramIndex}`;
+      values.push(Number(limit));
+      paramIndex++;
     }
-    if (offset !== undefined && offset !== null) {
-      query += /* sql */ ` OFFSET ${offset}`;
+    if (
+      offset !== undefined &&
+      offset !== null &&
+      Number.isFinite(Number(offset))
+    ) {
+      query += /* sql */ ` OFFSET $${paramIndex}`;
+      values.push(Number(offset));
+      paramIndex++;
     }
 
     query += `;`;
@@ -710,11 +730,23 @@ export class IncidentPersistencePostgreSQL implements InterfaceIncidentRepositor
 
       query += /* sql */ ` ORDER BY a.report_date DESC`;
 
-      if (limit) {
-        query += /* sql */ ` LIMIT ${limit}`;
+      if (
+        limit !== undefined &&
+        limit !== null &&
+        Number.isFinite(Number(limit))
+      ) {
+        query += /* sql */ ` LIMIT $${paramIndex}`;
+        values.push(Number(limit));
+        paramIndex++;
       }
-      if (offset !== undefined && offset !== null) {
-        query += /* sql */ ` OFFSET ${offset}`;
+      if (
+        offset !== undefined &&
+        offset !== null &&
+        Number.isFinite(Number(offset))
+      ) {
+        query += /* sql */ ` OFFSET $${paramIndex}`;
+        values.push(Number(offset));
+        paramIndex++;
       }
 
       query += `;`;
