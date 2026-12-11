@@ -62,6 +62,8 @@ import {
   ConceptCalculationStrategyResolver,
 } from '../../../application/strategies/concepts';
 import { CONCEPT_CALCULATION_STRATEGIES } from '../../../application/strategies/concepts/concept-calculation-strategy-resolver.service';
+import { GetConnectionReadingDetailHistoryUseCase } from '../../../application/usecases/queries/GetConnectionReadingDetailHistoryUseCase';
+import { CONNECTION_READING_DETAIL_REPOSITORY } from '../../../domain/contracts/connection-reading-detail.repository';
 
 @Module({
   controllers: [
@@ -118,6 +120,7 @@ import { CONCEPT_CALCULATION_STRATEGIES } from '../../../application/strategies/
     DiscountConceptStrategy,
     TrashConceptStrategy,
     DefaultConceptStrategy,
+    GetConnectionReadingDetailHistoryUseCase,
     {
       provide: CONCEPT_CALCULATION_STRATEGIES,
       useFactory: (
@@ -142,6 +145,10 @@ import { CONCEPT_CALCULATION_STRATEGIES } from '../../../application/strategies/
     {
       provide: 'ReadingRepository',
       useClass: ReadingPersistenceMySQL,
+    },
+    {
+      provide: CONNECTION_READING_DETAIL_REPOSITORY,
+      useExisting: 'ReadingRepository',
     },
     {
       provide: 'TrashRateRepository',

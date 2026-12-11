@@ -32,6 +32,9 @@ import {
   AssignConnectionTrashRateInput,
 } from '../../application/usecases/commands/AssignConnectionTrashRateUseCase';
 import { GetMovilePackConnectionsUseCase } from '../../application/usecases/queries/GetMovilePackConnections';
+import { GetConnectionReadingDetailHistoryUseCase } from '../../application/usecases/queries/GetConnectionReadingDetailHistoryUseCase';
+import { GetConnectionReadingDetailHistoryRequest } from '../../application/dtos/request/get-connection-reading-detail-history.request';
+import { ConnectionReadingDetailResponse } from '../../application/dtos/response/connection-reading-detail.response';
 
 @Controller('Readings')
 export class ReadingController {
@@ -56,6 +59,7 @@ export class ReadingController {
     private readonly distributeEmelnorteTrashRateUseCase: DistributeEmelnorteTrashRateUseCase,
     private readonly assignConnectionTrashRateUseCase: AssignConnectionTrashRateUseCase,
     private readonly getMovilePackConnectionsUseCase: GetMovilePackConnectionsUseCase,
+    private readonly getConnectionReadingDetailHistoryUseCase: GetConnectionReadingDetailHistoryUseCase,
   ) {}
 
   @Get('find-basic-reading/:catastralCode')
@@ -306,5 +310,13 @@ export class ReadingController {
     @Payload() filters: { sector?: number; cadastralKeys?: string[] },
   ) {
     return this.getMovilePackConnectionsUseCase.execute(filters);
+  }
+
+  @Get('get-connection-reading-detail-history')
+  @MessagePattern('reading.get-connection-reading-detail-history')
+  async getConnectionReadingDetailHistory(
+    @Payload() data: GetConnectionReadingDetailHistoryRequest,
+  ): Promise<ConnectionReadingDetailResponse[]> {
+    return this.getConnectionReadingDetailHistoryUseCase.execute(data);
   }
 }

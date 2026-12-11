@@ -68,6 +68,8 @@ import {
 } from '../../../application/strategies/concepts';
 import { CONCEPT_CALCULATION_STRATEGIES } from '../../../application/strategies/concepts/concept-calculation-strategy-resolver.service';
 import { GetMovilePackConnectionsUseCase } from '../../../application/usecases/queries/GetMovilePackConnections';
+import { GetConnectionReadingDetailHistoryUseCase } from '../../../application/usecases/queries/GetConnectionReadingDetailHistoryUseCase';
+import { CONNECTION_READING_DETAIL_REPOSITORY } from '../../../domain/contracts/connection-reading-detail.repository';
 
 @Module({
   controllers: [
@@ -126,6 +128,7 @@ import { GetMovilePackConnectionsUseCase } from '../../../application/usecases/q
     TrashConceptStrategy,
     DefaultConceptStrategy,
     GetMovilePackConnectionsUseCase,
+    GetConnectionReadingDetailHistoryUseCase,
     {
       provide: CONCEPT_CALCULATION_STRATEGIES,
       useFactory: (
@@ -150,6 +153,10 @@ import { GetMovilePackConnectionsUseCase } from '../../../application/usecases/q
     {
       provide: 'ReadingRepository',
       useClass: ReadingPersistencePostgreSQL,
+    },
+    {
+      provide: CONNECTION_READING_DETAIL_REPOSITORY,
+      useExisting: 'ReadingRepository',
     },
     {
       provide: 'TrashRateRepository',

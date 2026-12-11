@@ -55,9 +55,18 @@ import {
   TrashRateRangeModel,
 } from '../../../../domain/schemas/model/trash-rate.model';
 import { ConceptDeferralModel } from '../../../../domain/schemas/model/payment-agreement.model';
+import {
+  ConnectionReadingDetail,
+  ReadingDateRange,
+} from '../../../../domain/schemas/response/reading-history';
+import { IConnectionReadingDetailRepository } from '../../../../domain/contracts/connection-reading-detail.repository';
+import { ConnectionReadingDetailSqlResult } from '../../../interfaces/sql/reading.sql.history-result';
+import { ConnectionReadingDetailMapper } from '../../../adapters/ConnectionReadingDetailMapper';
 
 @Injectable()
-export class ReadingPersistencePostgreSQL implements InterfaceReadingRepository {
+export class ReadingPersistencePostgreSQL
+  implements InterfaceReadingRepository, IConnectionReadingDetailRepository
+{
   constructor(private readonly databaseService: DatabaseAbstract) {}
   async getMovileWorkPackConnections(filters?: {
     sector?: number;
@@ -1272,6 +1281,147 @@ export class ReadingPersistencePostgreSQL implements InterfaceReadingRepository 
     return result.map((r) =>
       ReadingSQLAdapter.fromReadingPostgreSQLResultToReadingHistoryModel(r),
     );
+  }
+
+  async findReadingDetailByCadastralKey(
+    cadastralKey: string,
+    dateRange: ReadingDateRange,
+  ): Promise<ConnectionReadingDetail[]> {
+    const query: string = /*sql*/ `
+          SELECT
+              l.lectura_id                                               AS reading_id,
+              l.acometida_id                                             AS connection_id,
+              ac.direccion                                               AS address,
+              l.codigo_lectura                                           AS reading_code,
+              c.cliente_id                                               AS "card_id",
+              COALESCE(ci.nombres || ' ' || ci.apellidos, e.razon_social) AS "client_name",
+              ac.numero_medidor                                          AS meter_number,
+              substring(l.mes_lectura FROM 1 FOR 4)::integer             AS reading_year,
+              CASE substring(l.mes_lectura FROM 6 FOR 2)::integer
+                  WHEN 1  THEN 'ENERO'
+                  WHEN 2  THEN 'FEBRERO'
+                  WHEN 3  THEN 'MARZO'
+                  WHEN 4  THEN 'ABRIL'
+                  WHEN 5  THEN 'MAYO'
+                  WHEN 6  THEN 'JUNIO'
+                  WHEN 7  THEN 'JULIO'
+                  WHEN 8  THEN 'AGOSTO'
+                  WHEN 9  THEN 'SEPTIEMBRE'
+                  WHEN 10 THEN 'OCTUBRE'
+                  WHEN 11 THEN 'NOVIEMBRE'
+                  WHEN 12 THEN 'DICIEMBRE'
+                  ELSE 'Mes inválido'
+              END                                                        AS reading_month_name,
+              l.mes_lectura                                            AS reading_month,
+              l.fecha_lectura                                             AS reading_date,
+              l.hora_lectura                                              AS reading_time,
+              l.lectura_anterior                                         AS previous_reading,
+              l.lectura_actual                                           AS current_reading,
+              (l.lectura_actual - l.lectura_anterior)                    AS consumption,
+              l.novedad                                                  AS observation,
+              l.valor_lectura                                            AS reading_value,
+              CASE
+                  WHEN l.ubicacion_captura IS NOT NULL THEN
+                      json_build_object('lat', ST_Y(l.ubicacion_captura), 'lng', ST_X(l.ubicacion_captura))
+                  ELSE NULL
+              END                                                        AS "location_reading",
+
+              -- 1. Usuario creador (objeto único)
+              CASE
+                  WHEN uc.usuario_id IS NOT NULL THEN
+                      json_build_object(
+                          'user_id', uc.usuario_id,
+                          'username', uc.username,
+                          'full_name', COALESCE(ec.nombres || ' ' || ec.apellidos, uc.username)
+                      )
+                  ELSE NULL
+              END                                                        AS "created_by",
+
+              -- 2. Usuarios que actualizaron (arreglo JSON)
+              COALESCE(upd.updaters, '[]'::json)                         AS "updated_by",
+
+              -- 3. Fotos de la lectura (arreglo JSON)
+              COALESCE(ph.photos, '[]'::json)                            AS "photos",
+              COALESCE(notes.observations, '[]'::json) AS observations
+
+          FROM lectura l
+          JOIN acometida ac ON ac.acometida_id = l.acometida_id
+          LEFT JOIN cliente c ON c.cliente_id = ac.cliente_id
+          LEFT JOIN ciudadano ci ON ci.ciudadano_id = c.cliente_id
+          LEFT JOIN empresa e ON e.ruc = c.cliente_id
+
+          -- Creador único
+          LEFT JOIN LATERAL (
+              SELECT ul.usuario_id
+              FROM public.usuario_lectura ul
+              WHERE ul.lectura_id = l.lectura_id
+              ORDER BY ul.usuario_lectura_id ASC
+              LIMIT 1
+          ) ruc ON true
+          LEFT JOIN public.usuarios uc ON uc.usuario_id = ruc.usuario_id
+          LEFT JOIN public.empleados ec ON ec.usuario_id = uc.usuario_id
+
+          -- Múltiples actualizadores agrupados en JSON
+          LEFT JOIN LATERAL (
+              SELECT json_agg(
+                  json_build_object(
+                      'user_id', uu.usuario_id,
+                      'username', uu.username,
+                      'full_name', COALESCE(eu.nombres || ' ' || eu.apellidos, uu.username),
+                      'updated_at', ul.created_at
+                  )
+                  ORDER BY ul.usuario_lectura_id ASC
+              ) AS updaters
+              FROM public.usuario_lectura ul
+              JOIN public.usuarios uu ON uu.usuario_id = ul.usuario_id
+              LEFT JOIN public.empleados eu ON eu.usuario_id = uu.usuario_id
+              WHERE ul.lectura_id = l.lectura_id
+                AND ul.usuario_id IS DISTINCT FROM ruc.usuario_id
+          ) upd ON true
+
+          -- Fotos de la lectura agrupadas en JSON (ajusta nombre de tabla y columnas)
+          LEFT JOIN LATERAL (
+              SELECT json_agg(
+                  json_build_object(
+                      'photo_id', fl.foto_lectura_id,
+                      'url', fl.imagen_url,              -- o ruta_archivo / image_url según tu tabla
+                      'description', fl.descripcion,   -- opcional si tienes descripción/tipo de foto
+                      'created_at', fl.created_at      -- opcional si guardas fecha de subida
+                  )
+                  ORDER BY fl.foto_lectura_id ASC
+              ) AS photos
+              FROM public.foto_lectura fl
+              WHERE fl.lectura_id = l.lectura_id
+          ) ph ON true
+
+          -- Múltiples actualizadores agrupados en JSON
+          LEFT JOIN LATERAL (
+              SELECT json_agg(
+                  json_build_object(
+                      'observation_id', read_obs.observacion_id,
+                      'title', obs.titulo_observacion,
+                      'description', obs.detalle_observacion,
+                      'created_at', obs.created_at
+                  )
+                  ORDER BY read_obs.observacion_lectura_id ASC
+              ) AS observations
+              FROM public.observacion obs
+              JOIN public.observacion_lectura read_obs ON read_obs.observacion_id = obs.observacion_id
+              WHERE read_obs.lectura_id = l.lectura_id
+          ) notes ON true
+
+          WHERE l.acometida_id = $1 AND TO_DATE(l.mes_lectura, 'YYYY-MM') BETWEEN TO_DATE($2, 'YYYY-MM') AND TO_DATE($3, 'YYYY-MM')
+            AND l.fecha_lectura IS NOT NULL
+            AND COALESCE(l.novedad, '')     !~* 'CAMBIO|INICIAL|MEDIDOR'
+            AND COALESCE(l.observacion, '') !~* 'CAMBIO|INICIAL|MEDIDOR'
+          ORDER BY TO_DATE(l.mes_lectura, 'YYYY-MM') DESC;
+    `;
+    const result =
+      await this.databaseService.query<ConnectionReadingDetailSqlResult>(
+        query,
+        [cadastralKey, dateRange.fromMonth, dateRange.toMonth],
+      );
+    return ConnectionReadingDetailMapper.toDomainList(result);
   }
 
   async getAllReadingsImages(): Promise<ReadingImagesModel[]> {
