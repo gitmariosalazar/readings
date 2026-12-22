@@ -1,3 +1,5 @@
+import { ConceptDetailResponse } from './reading-basic.response';
+
 export interface ReadingLocationResponse {
   lat: number;
   lng: number;
@@ -50,4 +52,5 @@ export interface ConnectionReadingDetailResponse {
   updatedBy: ReadingUpdaterResponse[];
   photos: ReadingPhotoResponse[];
   observations: ReadingObservationResponse[];
+  conceptDetails: ConceptDetailResponse[] | null;
 }

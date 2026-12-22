@@ -58,6 +58,7 @@ describe('GetConnectionReadingDetailHistoryUseCase', () => {
         createdAt: '2026-06-15T10:16:00.000Z',
       },
     ],
+    conceptDetails: [],
   };
 
   beforeEach(() => {
@@ -195,6 +196,7 @@ describe('ConnectionReadingDetailMapper', () => {
         },
       ],
       observations: [],
+      concept_details: [],
     };
 
     const mapped = ConnectionReadingDetailMapper.toDomain(sqlRow);

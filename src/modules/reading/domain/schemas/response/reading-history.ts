@@ -1,3 +1,5 @@
+import { ConceptDetailResponse } from '../../../application/dtos/response/reading-basic.response';
+
 export interface ReadingDateRange {
   readonly fromMonth: string;
   readonly toMonth: string;
@@ -55,4 +57,5 @@ export interface ConnectionReadingDetail {
   updatedBy: ReadingUpdater[];
   photos: ReadingPhoto[];
   observations: ReadingObservation[];
+  conceptDetails: ConceptDetailResponse[] | null;
 }

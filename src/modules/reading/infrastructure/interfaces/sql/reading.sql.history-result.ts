@@ -1,3 +1,5 @@
+import { ConceptDetailSqlResult } from './reading-sql.result.interface';
+
 export interface ReadingLocationSqlResult {
   lat: number | string;
   lng: number | string;
@@ -50,4 +52,5 @@ export interface ConnectionReadingDetailSqlResult {
   updated_by: ReadingUpdaterSqlResult[] | null;
   photos: ReadingPhotoSqlResult[] | null;
   observations: ReadingObservationSqlResult[] | null;
+  concept_details: ConceptDetailSqlResult[] | null;
 }

@@ -6,6 +6,7 @@ import {
   ReadingUpdater,
   ReadingUser,
 } from '../../domain/schemas/response/reading-history';
+import { ConceptDetailResponse } from '../dtos/response/reading-basic.response';
 import {
   ConnectionReadingDetailResponse,
   ReadingLocationResponse,
@@ -48,6 +49,9 @@ export class ConnectionReadingDetailResponseMapper {
       updatedBy: domain.updatedBy.map((updater) => this.mapUpdater(updater)),
       photos: domain.photos.map((photo) => this.mapPhoto(photo)),
       observations: domain.observations.map((obs) => this.mapObservation(obs)),
+      conceptDetails: domain.conceptDetails
+        ? domain.conceptDetails.map((concept) => this.mapConceptDetail(concept))
+        : null,
     };
   }
 
@@ -100,6 +104,26 @@ export class ConnectionReadingDetailResponseMapper {
       title: observation.title,
       description: observation.description,
       createdAt: observation.createdAt,
+    };
+  }
+
+  private static mapConceptDetail(
+    concept: ConceptDetailResponse,
+  ): ConceptDetailResponse {
+    return {
+      code: concept.code,
+      name: concept.name,
+      order: concept.order,
+      amount: concept.amount,
+      formula: concept.formula,
+      conceptId: concept.conceptId,
+      description: concept.description,
+      defaultValue: concept.defaultValue,
+      tariffVersion: concept.tariffVersion,
+      calculationBase: concept.calculationBase,
+      calculationType: concept.calculationType,
+      isCompanyService: concept.isCompanyService,
+      percentageApplied: concept.percentageApplied,
     };
   }
 }

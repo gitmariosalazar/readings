@@ -1342,7 +1342,37 @@ export class ReadingPersistencePostgreSQL
 
               -- 3. Fotos de la lectura (arreglo JSON)
               COALESCE(ph.photos, '[]'::json)                            AS "photos",
-              COALESCE(notes.observations, '[]'::json) AS observations
+              COALESCE(notes.observations, '[]'::json) AS observations,
+                COALESCE(
+                  (
+                    SELECT jsonb_agg(
+                      json_build_object(
+                        'concept_id', dcl.concepto_id,
+                        'code', ccob.codigo,
+                        'name', ccob.nombre,
+                        'description', ccob.descripcion,
+                        'calculation_type', ccob.tipo_calculo,
+                        'is_company_service', ccob.es_servicio_empresa,
+                        'order', ccob.orden,
+                        'tariff_version', dcl.pliego_version,
+                        'amount', dcl.valor,
+                        'calculation_base', dcl.base_calculo,
+                        'percentage_applied', CASE 
+                          WHEN ccob.tipo_calculo = 'DESCUENTO' AND dcl.base_calculo > 0 THEN 
+                            ROUND(ABS(dcl.valor) / dcl.base_calculo, 4)
+                          ELSE vcc.porcentaje_agua 
+                        END,
+                        'default_value', vcc.valor_default,
+                        'formula', dcl.formula
+                      ) ORDER BY ccob.orden ASC
+                    )
+                    FROM detalle_concepto_lectura dcl
+                    JOIN concepto_cobro ccob ON ccob.id_concepto = dcl.concepto_id
+                    LEFT JOIN vigencia_concepto_cobro vcc ON vcc.id_vigencia_concepto_cobro = dcl.vigencia_concepto_id
+                    WHERE dcl.lectura_id = l.lectura_id
+                  ),
+                  '[]'::jsonb
+                ) AS "concept_details"
 
           FROM lectura l
           JOIN acometida ac ON ac.acometida_id = l.acometida_id

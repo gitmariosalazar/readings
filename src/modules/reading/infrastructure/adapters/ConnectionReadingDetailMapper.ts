@@ -1,3 +1,4 @@
+import { ConceptDetailResponse } from '../../application/dtos/response/reading-basic.response';
 import {
   ConnectionReadingDetail,
   ReadingLocation,
@@ -6,6 +7,7 @@ import {
   ReadingPhoto,
   ReadingObservation,
 } from '../../domain/schemas/response/reading-history';
+import { ConceptDetailSqlResult } from '../interfaces/sql/reading-sql.result.interface';
 import {
   ConnectionReadingDetailSqlResult,
   ReadingLocationSqlResult,
@@ -50,6 +52,9 @@ export class ConnectionReadingDetailMapper {
       observations: Array.isArray(sql.observations)
         ? sql.observations.map((obs) => this.mapObservation(obs))
         : [],
+      conceptDetails: Array.isArray(sql.concept_details)
+        ? sql.concept_details.map((concept) => this.mapConceptDetail(concept))
+        : null,
     };
   }
 
@@ -59,7 +64,9 @@ export class ConnectionReadingDetailMapper {
     return rows.map((row) => this.toDomain(row));
   }
 
-  private static toSafeNumber(value: number | string | null | undefined): number {
+  private static toSafeNumber(
+    value: number | string | null | undefined,
+  ): number {
     const parsed = Number(value);
     return Number.isFinite(parsed) ? parsed : 0;
   }
@@ -105,6 +112,28 @@ export class ConnectionReadingDetailMapper {
       title: sql.title,
       description: sql.description ?? null,
       createdAt: sql.created_at ?? null,
+    };
+  }
+  private static mapConceptDetail(
+    sql: ConceptDetailSqlResult,
+  ): ConceptDetailResponse {
+    return {
+      code: sql.code,
+      name: sql.name,
+      order: this.toSafeNumber(sql.order),
+      amount: this.toSafeNumber(sql.amount),
+      formula: sql.formula,
+      conceptId: this.toSafeNumber(sql.concept_id),
+      description: sql.description,
+      defaultValue: sql.default_value,
+      tariffVersion: sql.tariff_version,
+      calculationBase: this.toSafeNumber(sql.calculation_base),
+      calculationType: sql.calculation_type,
+      isCompanyService: Boolean(sql.is_company_service),
+      percentageApplied:
+        sql.percentage_applied !== null && sql.percentage_applied !== undefined
+          ? this.toSafeNumber(sql.percentage_applied)
+          : null,
     };
   }
 }
